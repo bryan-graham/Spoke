@@ -548,8 +548,8 @@ changes nothing, and doesn't clear the person's notifications in Spoke.
 - It's 0 for an email with no Spoke user, or a user who isn't in this organization.
 - If several Spoke users in the organization share the email, their counts are added.
 - **400** `invalid_json`, or `invalid_email` if `email` is missing, empty or not a string.
-- Shore **should** ask about once a minute at most for each person, and show no count when a
-  request fails.
+- Shore asks for each person when they change pages or return to the window, and once a minute
+  while Shore is open. It shows no count when a request fails.
 
 ## 6. Error codes
 
