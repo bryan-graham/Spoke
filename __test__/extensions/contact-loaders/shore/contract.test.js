@@ -81,7 +81,9 @@ describe("shore contract documents", () => {
         "SegmentList",
         "StartLoadRequest",
         "StartLoadResponse",
-        "TagsPage"
+        "TagsPage",
+        "WaitingRepliesRequest",
+        "WaitingRepliesResponse"
       ].sort()
     );
     examples.forEach(({ name, json }) => {

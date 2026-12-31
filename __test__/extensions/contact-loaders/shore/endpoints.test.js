@@ -1,3 +1,4 @@
+import moment from "moment-timezone";
 import request from "supertest";
 import { r, cacheableData } from "../../../../src/server/models";
 import {
@@ -9,10 +10,13 @@ import {
   createOrganization,
   createCampaign,
   createContacts,
-  updateOrganizationFeatures
+  updateOrganizationFeatures,
+  runGql
 } from "../../../test_helpers";
 import { signedHeaders } from "../../../../src/extensions/contact-loaders/shore/lib/signing";
 import { settledPrefix } from "../../../../src/extensions/contact-loaders/shore/lib/read-api";
+import { DstHelper } from "../../../../src/lib/dst-helper";
+import { dataQuery as todosQuery } from "../../../../src/containers/TexterTodoList";
 import { expectResponseMatches } from "./contract";
 
 // The rest of Spoke's app is real; only the React page renderer (which needs
@@ -261,6 +265,216 @@ describe("shore endpoints (through Spoke's app)", () => {
       } finally {
         spy.mockRestore();
         delete global.SERVICE_MANAGERS;
+      }
+    });
+  });
+
+  describe("POST /waiting-replies", () => {
+    const EMAIL = "sam@example.org";
+    let sam;
+    let mine; // Sam's assignment in c.testCampaign
+
+    const path = () => `/integrations/shore/v1/${orgId}/waiting-replies`;
+    const count = async (email = EMAIL) =>
+      (await post(path(), { email }).expect(200)).body;
+
+    const insert = async (table, row) => {
+      const [id] = await r
+        .knex(table)
+        .insert(row)
+        .returning("id");
+      return id.id || id;
+    };
+
+    const addAssignment = async (user, campaignId) =>
+      insert("assignment", { user_id: user.id, campaign_id: campaignId });
+
+    let cellNumber = 0;
+    const addContacts = async (campaignId, assignmentId, n, overrides = {}) => {
+      for (let i = 0; i < n; i++) {
+        cellNumber += 1;
+        await insert("campaign_contact", {
+          campaign_id: campaignId,
+          assignment_id: assignmentId,
+          first_name: "Test",
+          last_name: "Contact",
+          cell: `+1515556${String(cellNumber).padStart(4, "0")}`,
+          custom_fields: "{}",
+          message_status: "needsResponse",
+          is_opted_out: false,
+          timezone_offset: "-5_1",
+          ...overrides
+        });
+      }
+      // Spoke caches the campaign's time zones when Redis is on.
+      await cacheableData.campaign.clear(campaignId);
+    };
+
+    const addCampaign = async (organizationId, overrides = {}) =>
+      insert("campaign", {
+        organization_id: organizationId,
+        title: "Another campaign",
+        description: "",
+        is_started: true,
+        is_archived: false,
+        ...overrides
+      });
+
+    const todosTotal = async () => {
+      const result = await runGql(
+        todosQuery,
+        { organizationId: String(orgId), todosOrg: String(orgId) },
+        await r
+          .knex("user")
+          .where("id", sam.id)
+          .first()
+      );
+      return result.data.user.todos.reduce((n, a) => n + a.unrepliedCount, 0);
+    };
+
+    beforeEach(async () => {
+      await r
+        .knex("organization")
+        .where("id", orgId)
+        .update({ texting_hours_enforced: false });
+      await cacheableData.organization.clear(orgId);
+      sam = await createUser(
+        { auth0_id: "sam", email: "Sam@Example.org" },
+        orgId,
+        "TEXTER"
+      );
+      mine = await addAssignment(sam, c.testCampaign.id);
+    });
+
+    it("needs a valid signature", async () => {
+      await post(path(), { email: EMAIL }, { key: "w".repeat(40) }).expect(401);
+      await request(app)
+        .post(path())
+        .set("Content-Type", VENDOR_JSON)
+        .send(JSON.stringify({ email: EMAIL }))
+        .expect(401);
+    });
+
+    it("refuses application/json with 415", async () => {
+      await post(
+        path(),
+        { email: EMAIL },
+        { contentType: "application/json" }
+      ).expect(415);
+    });
+
+    it("validates the request", async () => {
+      const bad = async payload =>
+        (await post(path(), payload).expect(400)).body.error;
+      expect(await bad("{not json")).toBe("invalid_json");
+      expect(await bad("null")).toBe("invalid_email");
+      expect(await bad({})).toBe("invalid_email");
+      expect(await bad({ email: 42 })).toBe("invalid_email");
+      expect(await bad({ email: "" })).toBe("invalid_email");
+      expect(await bad({ email: " " })).toBe("invalid_email");
+    });
+
+    it("adds up the person's assignments, ignoring the email's case", async () => {
+      expect(await count()).toEqual({ waitingReplies: 0 });
+      const second = await addCampaign(orgId);
+      const secondAssignment = await addAssignment(sam, second);
+      await addContacts(c.testCampaign.id, mine, 2);
+      await addContacts(second, secondAssignment, 3);
+      expect(await count()).toEqual({ waitingReplies: 5 });
+      expect(await count("SAM@EXAMPLE.ORG")).toEqual({ waitingReplies: 5 });
+      expect(await todosTotal()).toBe(5);
+    });
+
+    it("counts only what the person's to-do page counts", async () => {
+      const campaignId = c.testCampaign.id;
+      await addContacts(campaignId, mine, 1);
+
+      // Another texter's, and nobody's
+      await addContacts(campaignId, c.assignmentId, 1);
+      await addContacts(campaignId, null, 1);
+      // Opted out
+      await addContacts(campaignId, mine, 1, { is_opted_out: true });
+      // Not waiting for a reply
+      for (const status of ["needsMessage", "messaged", "convo", "closed"]) {
+        await addContacts(campaignId, mine, 1, { message_status: status });
+      }
+      // Archived, and not started
+      for (const overrides of [{ is_archived: true }, { is_started: false }]) {
+        const other = await addCampaign(orgId, overrides);
+        await addContacts(other, await addAssignment(sam, other), 1);
+      }
+      // Another organization Sam is also in
+      const otherOrg = await createOrganization(
+        c.testAdminUser,
+        await createInvite()
+      );
+      const otherOrgId = otherOrg.data.createOrganization.id;
+      await insert("user_organization", {
+        user_id: sam.id,
+        organization_id: otherOrgId,
+        role: "TEXTER"
+      });
+      const theirs = await addCampaign(otherOrgId);
+      await addContacts(theirs, await addAssignment(sam, theirs), 1);
+
+      expect(await count()).toEqual({ waitingReplies: 1 });
+      expect(await todosTotal()).toBe(1);
+    });
+
+    it("leaves out contacts outside texting hours", async () => {
+      // Texting hours are this hour and the next in UTC-5, so UTC-10 is outside.
+      const hour = DstHelper.isDateDst(new Date(), "US/Eastern")
+        ? moment.utc().utcOffset(-4)
+        : moment.utc().utcOffset(-5);
+      await r
+        .knex("organization")
+        .where("id", orgId)
+        .update({
+          texting_hours_enforced: true,
+          texting_hours_start: hour.hours(),
+          texting_hours_end: hour.hours() + 2
+        });
+      await cacheableData.organization.clear(orgId);
+      await addContacts(c.testCampaign.id, mine, 2);
+      await addContacts(c.testCampaign.id, mine, 1, {
+        timezone_offset: "-10_0"
+      });
+      expect(await count()).toEqual({ waitingReplies: 2 });
+      expect(await todosTotal()).toBe(2);
+    });
+
+    it("answers 0 for an unknown email or someone outside the organization", async () => {
+      expect(await count("nobody@example.org")).toEqual({ waitingReplies: 0 });
+      // % and _ aren't wildcards
+      await addContacts(c.testCampaign.id, mine, 1);
+      expect(await count("%@example.org")).toEqual({ waitingReplies: 0 });
+      // No longer a member, though the assignment remains
+      await r
+        .knex("user_organization")
+        .where("user_id", sam.id)
+        .delete();
+      expect(await count()).toEqual({ waitingReplies: 0 });
+    });
+
+    it("doesn't clear notifications or log the email", async () => {
+      const {
+        cacheableData: appData
+      } = require("../../../../src/server/models");
+      const clear = jest.spyOn(appData.user, "getAndClearNotifications");
+      const logs = ["log", "info", "warn", "error"].map(level =>
+        jest.spyOn(console, level).mockImplementation(() => {})
+      );
+      try {
+        await addContacts(c.testCampaign.id, mine, 1);
+        expect(await count()).toEqual({ waitingReplies: 1 });
+        await post(path(), { email: EMAIL }, { key: "w".repeat(40) }).expect(
+          401
+        );
+        expect(clear).not.toHaveBeenCalled();
+        const logged = JSON.stringify(logs.map(spy => spy.mock.calls));
+        expect(logged.toLowerCase()).not.toContain(EMAIL);
+      } finally {
+        [clear, ...logs].forEach(spy => spy.mockRestore());
       }
     });
   });

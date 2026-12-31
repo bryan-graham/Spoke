@@ -915,6 +915,102 @@
           }
         }
       ]
+    },
+    "/waiting-replies": {
+      "post": {
+        "tags": [
+          "Spoke implements (Shore calls)"
+        ],
+        "operationId": "countWaitingReplies",
+        "summary": "How many texts await one person's reply",
+        "description": "Content-Type MUST be application/vnd.shore+json. The total of the replies waiting on the person's to-do page in Spoke, for this organization. POST only to keep the email out of the URL: it changes nothing. 0 for an email with no Spoke user, or a user who isn't in this organization.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/vnd.shore+json": {
+              "schema": {
+                "$ref": "#/components/schemas/WaitingRepliesRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The count.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WaitingRepliesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json | invalid_email",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "unsupported_media_type: Content-Type isn't application/vnd.shore+json",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "internal_error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "servers": [
+        {
+          "url": "{spokeBaseUrl}/integrations/shore/v1/{organizationId}",
+          "variables": {
+            "spokeBaseUrl": {
+              "default": "https://spoke.example.org"
+            },
+            "organizationId": {
+              "default": "1",
+              "description": "The Spoke organization ID."
+            }
+          }
+        }
+      ]
     }
   },
   "components": {
@@ -1673,6 +1769,30 @@
             "type": "integer",
             "minimum": 0,
             "description": "Pass back as the next request's cursor. Equals the request's cursor when the page is empty."
+          }
+        }
+      },
+      "WaitingRepliesRequest": {
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "description": "The person's email in Spoke. Matched ignoring case; never logged."
+          }
+        }
+      },
+      "WaitingRepliesResponse": {
+        "type": "object",
+        "required": [
+          "waitingReplies"
+        ],
+        "properties": {
+          "waitingReplies": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       }

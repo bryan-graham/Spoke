@@ -30,8 +30,9 @@ The words **must**, **must not**, **should** and **may** are used as in RFC 2119
 | Lists into Spoke | Segment list, start a load, page through it | Spoke calls Shore |
 | Opt-outs into Spoke | Post numbers to opt out | Shore calls Spoke |
 | Interactions into Shore | Messages, survey answers, tags, opt-outs, campaigns, contact state | Shore polls Spoke |
+| Waiting replies into Shore | How many texts await one person's reply | Shore polls Spoke |
 
-There is no push from Spoke to Shore: Shore polls (section 5.3).
+There is no push from Spoke to Shore: Shore polls (sections 5.3 and 5.4).
 
 **Pairing.** One Shore campaign is paired with one Spoke organization. Both sides hold the
 same secret key for the pair:
@@ -68,8 +69,8 @@ same secret key for the pair:
 - **Errors.** Error responses carry `{ "error": "<code>" }` (section 6).
 - **Timeouts.** Spoke waits `SHORE_TIMEOUT_MS` (default 10 seconds) for each request to
   Shore, including the response body.
-- **No personal data in URLs.** Neither side puts phone numbers, names or message text in a
-  path or query string.
+- **No personal data in URLs.** Neither side puts phone numbers, emails, names or message text
+  in a path or query string.
 
 ## 3. Signing
 
@@ -516,6 +517,40 @@ settle window.
   changes it.
 - **404** `campaign_not_found` if the campaign isn't in this organization.
 
+### 5.4 `POST /waiting-replies`
+
+How many texts are waiting for one person's reply in their own Spoke assignments, for the
+count in Shore's sidebar. It's a POST only to keep the email out of the URL (section 2): it
+changes nothing, and doesn't clear the person's notifications in Spoke.
+
+**Request** (`Content-Type: application/vnd.shore+json`, at most 4 KB):
+
+<!-- example: WaitingRepliesRequest -->
+```json
+{ "email": "sam@example.org" }
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `email` | yes | The person's email in Spoke. Upper and lower case match. Never logged. |
+
+**Response:**
+
+<!-- example: WaitingRepliesResponse -->
+```json
+{ "waitingReplies": 3 }
+```
+
+- `waitingReplies` is the total of the replies waiting on the person's to-do page in Spoke,
+  `{SPOKE_BASE_URL}/app/{organizationId}/todos`, for this organization's campaigns. Like that
+  page, it leaves out archived campaigns, contacts who opted out, and contacts for whom it's
+  outside texting hours, so it can change with the time of day.
+- It's 0 for an email with no Spoke user, or a user who isn't in this organization.
+- If several Spoke users in the organization share the email, their counts are added.
+- **400** `invalid_json`, or `invalid_email` if `email` is missing, empty or not a string.
+- Shore asks for each person when they change pages or return to the window, and once a minute
+  while Shore is open. It shows no count when a request fails.
+
 ## 6. Error codes
 
 **Spoke's responses** carry these in `{ "error": ... }`:
@@ -523,6 +558,7 @@ settle window.
 | Status | `error` | Endpoint |
 |---|---|---|
 | 400 | `invalid_json`, `cells_required`, `cells_count`, `invalid_reason` | POST /opt-outs |
+| 400 | `invalid_json`, `invalid_email` | POST /waiting-replies |
 | 400 | `invalid_paging`, `invalid_campaign` | read endpoints |
 | 401 | `unauthorized` | all |
 | 404 | `not_found` | all (unknown organization, Shore not configured for it, or unknown path) |

@@ -90,6 +90,7 @@ src/extensions/contact-loaders/shore/
   lib/routes.js         mounts /integrations/shore/v1/:organizationId
   lib/auth.js           organization + signature check for every route
   lib/opt-outs.js       POST /opt-outs
+  lib/waiting-replies.js  POST /waiting-replies (count for Shore's sidebar)
   lib/read-api.js       the outbound read endpoints and their queries
 __test__/extensions/contact-loaders/shore/
 docs/HOWTO-integrate-with-shore.md
