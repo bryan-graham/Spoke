@@ -2,6 +2,7 @@ import express from "express";
 import bodyParser from "body-parser";
 import { shoreAuth } from "./auth";
 import { optOutsHandler } from "./opt-outs";
+import { waitingRepliesHandler } from "./waiting-replies";
 import { addReadRoutes } from "./read-api";
 import { MENU_PATH, menuHandler } from "./menu";
 import { ASSETS_PATH, assetsHandler } from "./branding";
@@ -30,6 +31,14 @@ export function buildRouter() {
     requireShoreBody,
     shoreAuth(),
     optOutsHandler()
+  );
+
+  router.post(
+    "/waiting-replies",
+    bodyParser.raw({ type: BODY_CONTENT_TYPE, limit: "4kb" }),
+    requireShoreBody,
+    shoreAuth(),
+    waitingRepliesHandler()
   );
 
   router.use(shoreAuth());

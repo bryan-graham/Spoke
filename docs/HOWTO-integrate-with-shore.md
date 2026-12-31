@@ -72,6 +72,7 @@ Shore then calls:
 | `GET /integrations/shore/v1/<id>/opt-outs` | Opt-outs recorded in Spoke |
 | `GET /integrations/shore/v1/<id>/campaigns` | Campaigns and their survey questions |
 | `GET /integrations/shore/v1/<id>/campaigns/<campaignId>/contact-state` | Current answers and tags per contact |
+| `POST /integrations/shore/v1/<id>/waiting-replies` | How many texts await one person's reply (changes nothing) |
 
 Every request must be signed with the key. Unsigned or wrongly signed requests get 401, and
 an organization without the configuration gets 404.
