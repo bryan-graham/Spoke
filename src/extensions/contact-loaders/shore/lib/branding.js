@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { getConfig } from "../../../../server/api/lib/config";
-import { parseShoreUrl } from "./config";
+import { parseShoreUrl, shoreLoaderEnabled } from "./config";
 
 // Shore's brand files for a Spoke connected to Shore: drop them in
 // src/extensions/contact-loaders/shore/assets/ (see the README there).
@@ -33,11 +33,7 @@ const exists = (dir, name) => {
 };
 
 export function shoreConfigured() {
-  const loaders = String(getConfig("CONTACT_LOADERS") || "").split(",");
-  return (
-    loaders.map(s => s.trim()).includes("shore") &&
-    Boolean(parseShoreUrl(getConfig("SHORE_URL")))
-  );
+  return shoreLoaderEnabled() && Boolean(parseShoreUrl(getConfig("SHORE_URL")));
 }
 
 // URLs of the brand files present, or null when this Spoke isn't set up

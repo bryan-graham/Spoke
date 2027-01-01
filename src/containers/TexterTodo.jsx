@@ -11,6 +11,7 @@ export const contactDataFragment = `
         firstName
         lastName
         cell
+        shoreUrl
         zip
         customFields
         optOut {

@@ -9,6 +9,10 @@ import { getConfig } from "./lib/config";
 import { log, getTopMostParent, zipToTimeZone } from "../../lib";
 import { coreFields } from "../../lib/scripts";
 import { accessRequired } from "./errors";
+import {
+  isShorePersonId,
+  shorePersonUrl
+} from "../../extensions/contact-loaders/shore/lib/person-link";
 
 export const resolvers = {
   Location: {
@@ -61,6 +65,34 @@ export const resolvers = {
       campaignContact.usedFields && !campaignContact.usedFields.external_id
         ? ""
         : campaignContact.external_id,
+    // The person's record in Shore, for supervolunteers and up. Null (not an
+    // error) for texters, since the texting screen asks for it for everyone.
+    shoreUrl: async (campaignContact, _, { user }) => {
+      if (!user || !isShorePersonId(campaignContact.external_id)) {
+        return null;
+      }
+      const organizationId = await cacheableData.campaignContact.orgId(
+        campaignContact
+      );
+      if (!organizationId) {
+        return null;
+      }
+      const url = shorePersonUrl(
+        await cacheableData.organization.load(organizationId),
+        campaignContact.external_id
+      );
+      if (!url) {
+        return null;
+      }
+      const allowed =
+        user.is_superadmin ||
+        (await cacheableData.user.userHasRole(
+          user,
+          organizationId.toString(),
+          "SUPERVOLUNTEER"
+        ));
+      return allowed ? url : null;
+    },
     zip: campaignContact =>
       campaignContact.usedFields && !campaignContact.usedFields.zip
         ? ""
