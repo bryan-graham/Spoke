@@ -11,6 +11,7 @@ import {
   IconLayoutSidebarLeftExpand
 } from "@tabler/icons-react";
 import PersonAvatar from "../PersonAvatar";
+import ShoreRecordLink from "../ShoreRecordLink";
 import { headerStyles, iconProps } from "./Toolbar";
 import { v } from "../../styles/shore-tokens";
 import { getLocalTime, getContactTimezone } from "../../lib/timezones";
@@ -18,7 +19,8 @@ import { getProcessEnvDstReferenceTimezone } from "../../lib/tz-helpers";
 
 // The contact's header, in Shore's style: a button that shows and hides the
 // contact list (when that's turned on), the person's avatar and first name,
-// their local time and place, and previous/next.
+// their local time and place, a link to their Shore record (for people the
+// server sends one to), and previous/next.
 const styles = StyleSheet.create({
   bar: {
     backgroundColor: v("panel"),
@@ -117,6 +119,13 @@ const ContactToolbar = function ContactToolbar(props) {
         </div>
         <div className={css(headerStyles.eyebrow)}>{details}</div>
       </div>
+
+      <ShoreRecordLink
+        url={campaignContact.shoreUrl}
+        name={campaignContact.firstName}
+        size={iconProps.size}
+        className={css(headerStyles.iconButton)}
+      />
 
       <div className={css(styles.navigation)}>
         <Tooltip title="Previous contact">

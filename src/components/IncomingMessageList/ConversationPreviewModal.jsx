@@ -17,6 +17,7 @@ import MessageResponse from "./MessageResponse";
 
 import { dataTest } from "../../lib/attributes";
 import withMuiTheme from "../../containers/hoc/withMuiTheme";
+import ShoreRecordLink from "../ShoreRecordLink";
 import TagList from "./TagList";
 
 const styles = StyleSheet.create({
@@ -170,6 +171,12 @@ export class InnerConversationPreviewModal extends Component {
     const url = `${protocol}//${host}/app/${organizationId}/todos/review/${campaignContactId}`;
 
     const primaryActions = [
+      <ShoreRecordLink
+        key="shore"
+        url={conversation && conversation.shoreUrl}
+        showLabel
+        style={{ marginRight: "auto", paddingLeft: 8 }}
+      />,
       <span key="1">
         <Tooltip
           title={

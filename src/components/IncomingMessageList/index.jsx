@@ -14,6 +14,7 @@ import loadData from "../../containers/hoc/load-data";
 import { getHighestRole } from "../../lib/permissions";
 import LoadingIndicator from "../../components/LoadingIndicator";
 import ConversationPreviewModal from "./ConversationPreviewModal";
+import ShoreRecordLink from "../ShoreRecordLink";
 import TagChip from "../TagChip";
 import { MESSAGE_STATUSES } from "../../components/IncomingMessageFilter";
 import withMuiTheme from "../../containers/hoc/withMuiTheme";
@@ -31,6 +32,7 @@ export const prepareDataTableData = conversations =>
       // including it directly breaks some text editors
       (conversation.contact.optOut ? "\u26d4" : ""),
     cell: conversation.contact.cell,
+    shoreUrl: conversation.contact.shoreUrl,
     campaignContactId: conversation.contact.id,
     assignmentId: conversation.contact.assignmentId,
     updatedAt: conversation.contact.updated_at,
@@ -155,7 +157,22 @@ export class IncomingMessageList extends Component {
     },
     {
       name: "to",
-      label: "To"
+      label: "To",
+      options: {
+        customBodyRender: (value, tableMeta) => {
+          const row = tableData[tableMeta.rowIndex];
+          return (
+            <span>
+              {value}{" "}
+              <ShoreRecordLink
+                url={row && row.shoreUrl}
+                name={value}
+                style={{ padding: 0 }}
+              />
+            </span>
+          );
+        }
+      }
     },
     {
       name: "status",
@@ -489,6 +506,7 @@ const queries = {
               firstName
               lastName
               cell
+              shoreUrl
               updated_at
               messageStatus
               errorCode

@@ -38,6 +38,14 @@ export function parseShoreUrl(value) {
   return `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
 }
 
+// Whether this Spoke has the shore loader turned on (CONTACT_LOADERS).
+export function shoreLoaderEnabled() {
+  return String(getConfig("CONTACT_LOADERS") || "")
+    .split(",")
+    .map(s => s.trim())
+    .includes("shore");
+}
+
 const numberOr = (value, fallback) => {
   const n = Number(value);
   return Number.isFinite(n) && n >= 0 && value !== "" && value !== null

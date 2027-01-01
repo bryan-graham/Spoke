@@ -110,6 +110,19 @@ Spoke can show Shore's sidebar menu, so people move between Shore and Spoke from
 It also needs `TOKEN_AUTH_SHARED_SECRET`, the secret Shore signs Spoke sign-ins with. See
 [shore-ui.md](shore-ui.md#setting-up-the-shared-menu).
 
+## 6. Open a person's Shore record from Spoke
+
+Nothing to set up. Supervolunteers and above get an "Open in Shore" link (in a new tab) to
+the person's Shore record:
+
+- in **Message Review**, beside the name in the list and in the conversation pop-up;
+- on the **texting screen**, in the contact's header.
+
+It shows only for contacts with a Shore person ID, which is everyone loaded from a Shore
+segment, in past campaigns too. Contacts from a CSV have no link unless its `external_id`
+column holds Shore person IDs. Texters never get the link, and Shore checks the viewer's own
+access when it opens.
+
 ## Troubleshooting
 
 | What you see | What to check |
@@ -118,6 +131,7 @@ It also needs `TOKEN_AUTH_SHARED_SECRET`, the secret Shore signs Spoke sign-ins 
 | "Couldn't reach Shore" | `SHORE_URL` is right and reachable from Spoke's servers. |
 | "Shore rejected the request" | `SHORE_CAMPAIGN` and `SHORE_INTEGRATION_KEY` match what Shore has, and the key hasn't been replaced in Shore. |
 | "The load expired before it finished" | Shore keeps a load for an hour. Save again to retry. |
+| No "Open in Shore" link | The contact came from a Shore segment, and the viewer is a supervolunteer or above in Spoke. |
 | Shore reports 401s from Spoke | The key matches on both sides; both clocks are correct; no proxy in front of Spoke rewrites the path or query string (the signature covers them). |
 | Shore reports 404s from Spoke | The organization ID is right and the organization has the configuration. |
 
